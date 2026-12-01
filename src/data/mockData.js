@@ -1,10 +1,10 @@
-import gale1 from '../img/gale 1.jpg';
-import gale2 from '../img/gale 2.jpg';
-import gale3 from '../img/gale 3.jpg';
-import gale4 from '../img/gale 4.jpg';
-import gale5 from '../img/gale 5.jpg';
-import gale6 from '../img/gale 6.jpg';
-import gale7 from '../img/gale 7.jpg';
+import gale1 from '../img/gale 1.webp';
+import gale2 from '../img/gale 2.webp';
+import gale3 from '../img/gale 3.webp';
+import gale4 from '../img/gale 4.webp';
+import gale5 from '../img/gale 5.webp';
+import gale6 from '../img/gale 6.webp';
+import gale7 from '../img/gale 7.webp';
 import carta0 from '../img/carta0.jpg';
 import carta1 from '../img/carta1.jpg';
 import carta2 from '../img/carta2.jpg';

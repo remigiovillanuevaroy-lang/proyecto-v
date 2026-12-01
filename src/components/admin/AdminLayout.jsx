@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import AdminSidebar from './AdminSidebar';
 import '../../styles/Admin/AdminLayout.css';
 import { FaBell } from 'react-icons/fa';
+import { useAuth } from '../../auth/AuthContext';
 
 const readStoredArray = (key) => {
   try {
@@ -13,6 +14,7 @@ const readStoredArray = (key) => {
 };
 
 export default function AdminLayout({ title, children }) {
+  const { user } = useAuth();
   const [reservas, setReservas] = useState(() => readStoredArray('mpp_reservas'));
   const [notificacionesVistas, setNotificacionesVistas] = useState(() =>
     readStoredArray('mpp_admin_reservas_vistas').map(String)
@@ -37,6 +39,12 @@ export default function AdminLayout({ title, children }) {
   }, []);
 
   const noLeidas = reservas.filter((reserva) => !notificacionesVistas.includes(String(reserva.id)));
+  const initials = (user?.name || '?')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
 
   const alternarNotificaciones = () => {
     if (!notificacionesAbiertas) {
@@ -92,10 +100,12 @@ export default function AdminLayout({ title, children }) {
               )}
             </div>
             <span className="admin-status-indicator">
-              🟢 Modo Online (Simulado)
+              🟢 Modo Online
             </span>
 
-            <div className="admin-user-badge">AD</div>
+            <div className="admin-user-badge" title={`${user?.name || ''} · ${user?.active_role?.name || ''}`}>
+              {initials}
+            </div>
           </div>
         </header>
 

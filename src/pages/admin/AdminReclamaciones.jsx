@@ -1,41 +1,53 @@
 import React, { useState, useEffect } from 'react';
 import AdminLayout from '../../components/admin/AdminLayout';
-
-const RECLAMACIONES_DEFAULT = [
-  { id: 101, codigo: "REC-2026-001", fecha: "25/10/2026 21:15", tipo: "Reclamo", nombre: "Valeria Morales Mendoza", dni: "DNI: 72849102", telefono: "987 654 321", correo: "valeria@gmail.com", sede: "Miraflores", asunto: "Demora en entrega del plato de fondo", detalle: "Realizamos nuestro pedido a las 20:30 y el segundo plato demoró más de 50 minutos en llegar a la mesa.", peticion: "Mayor control en tiempos de cocina en horas punta.", estado: "En Proceso" },
-  { id: 102, codigo: "REC-2026-002", fecha: "26/10/2026 14:30", tipo: "Queja", nombre: "Fernando Castro Silva", dni: "DNI: 45902183", telefono: "991 223 344", correo: "fernando@hotmail.com", sede: "San Isidro", asunto: "Atención poco cordial en recepción", detalle: "Teníamos reserva confirmada y nos hicieron esperar 20 minutos de pie sin explicación.", peticion: "Capacitación en trato al cliente.", estado: "Pendiente" },
-  { id: 103, codigo: "REC-2026-003", fecha: "26/10/2026 19:40", tipo: "Sugerencia", nombre: "Claudia Benavides", dni: "DNI: 71209384", telefono: "965 443 211", correo: "claudia@yahoo.com", sede: "Miraflores", asunto: "Añadir opciones sin gluten en postres", detalle: "La comida estuvo excelente, pero nos gustaría ver postres aptos para personas celíacas.", peticion: "Incluir al menos dos postres sin gluten en la carta.", estado: "Atendido" },
-];
+import { apiRequest } from '../../lib/api';
 
 export default function AdminReclamaciones() {
   const [reportes, setReportes] = useState([]);
   const [filtroTipo, setFiltroTipo] = useState('Todos');
   const [filtroEstado, setFiltroEstado] = useState('Todos');
   const [detalle, setDetalle] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    try {
-      const guardados = localStorage.getItem('mpp_reclamaciones');
-      const parsed = guardados ? JSON.parse(guardados) : null;
-      setReportes(Array.isArray(parsed) && parsed.length > 0 ? parsed : RECLAMACIONES_DEFAULT);
-    } catch {
-      setReportes(RECLAMACIONES_DEFAULT);
-    }
+    apiRequest('/reclamaciones')
+      .then((reclamaciones) => setReportes(reclamaciones.map((reclamacion) => ({
+        ...reclamacion,
+        fecha: new Date(reclamacion.created_at).toLocaleString('es-PE', { hour12: false }),
+        dni: `${reclamacion.tipo_doc}: ${reclamacion.dni}`,
+        telefono: reclamacion.telefono || 'No especificado',
+        mesa: reclamacion.mesa_comanda || 'No especificada',
+        monto: reclamacion.monto ? `S/ ${Number(reclamacion.monto).toFixed(2)}` : 'N/A',
+      }))))
+      .catch((requestError) => setError(requestError.message))
+      .finally(() => setLoading(false));
   }, []);
 
-  const cambiarEstado = (id, estado) => {
-    const nuevos = reportes.map((r) => r.id === id ? { ...r, estado } : r);
-    setReportes(nuevos);
-    localStorage.setItem('mpp_reclamaciones', JSON.stringify(nuevos));
-    if (detalle?.id === id) setDetalle({ ...detalle, estado });
+  const cambiarEstado = async (id, estado) => {
+    setError('');
+    try {
+      await apiRequest(`/reclamaciones/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ estado }),
+      });
+      setReportes((actuales) => actuales.map((reporte) => reporte.id === id ? { ...reporte, estado } : reporte));
+      setDetalle((actual) => actual?.id === id ? { ...actual, estado } : actual);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   };
 
-  const eliminar = (id) => {
+  const eliminar = async (id) => {
     if (!window.confirm('¿Archivar este reporte?')) return;
-    const nuevos = reportes.filter((r) => r.id !== id);
-    setReportes(nuevos);
-    localStorage.setItem('mpp_reclamaciones', JSON.stringify(nuevos));
-    if (detalle?.id === id) setDetalle(null);
+    setError('');
+    try {
+      await apiRequest(`/reclamaciones/${id}`, { method: 'DELETE' });
+      setReportes((actuales) => actuales.filter((reporte) => reporte.id !== id));
+      if (detalle?.id === id) setDetalle(null);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   };
 
   const filtrados = reportes.filter((r) =>
@@ -51,6 +63,7 @@ export default function AdminReclamaciones() {
 
   return (
     <AdminLayout title="Libro de Reclamaciones — Reportes de Clientes">
+      {error && <p role="alert" style={{ color: '#f56565' }}>{error}</p>}
       <div className="kpi-grid">
         <div className="kpi-card">
           <div className="kpi-label">Total Reportes</div>
@@ -114,7 +127,9 @@ export default function AdminReclamaciones() {
             </tr>
           </thead>
           <tbody>
-            {filtrados.length === 0 ? (
+            {loading ? (
+              <tr><td colSpan="7" style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>Cargando reportes...</td></tr>
+            ) : filtrados.length === 0 ? (
               <tr><td colSpan="7" style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>No hay reportes con los filtros seleccionados.</td></tr>
             ) : filtrados.map((rep) => (
               <tr key={rep.id}>

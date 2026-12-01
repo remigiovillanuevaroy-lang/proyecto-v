@@ -2,7 +2,7 @@
   background: linear-gradient(180deg, #110e0c 0%, #080706 100%);
   border-top: 1px solid rgba(197, 157, 95, 0.2);
   padding: 40px 40px 25px;
-  color: var(--text-muted, #c4beb7);
+  color: var(--text-muted, #e0c99e);
   font-size: 13px;
 }
 
@@ -24,7 +24,7 @@
 }
 
 .footer-nav a {
-  color: #c4beb7;
+  color: #e2d3b3;
   text-decoration: none;
   transition: color 0.2s ease;
 }
@@ -62,7 +62,7 @@
 }
 
 .footer-links-list a {
-  color: #c4beb7;
+  color: #e2d3b3;
   text-decoration: none;
   transition: color 0.2s ease;
 }
@@ -182,7 +182,7 @@
   border-top: 1px solid #1f1f23;
   padding-top: 18px;
   text-align: center;
-  color: #b8afa5;
+  color: #d7c49c;
   font-size: 12px;
 }
 

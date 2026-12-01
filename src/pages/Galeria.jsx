@@ -1,14 +1,15 @@
+
 import React, { useState } from 'react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 
-import gale1 from '../img/gale 1.jpg';
-import gale2 from '../img/gale 2.jpg';
-import gale3 from '../img/gale 3.jpg';
-import gale4 from '../img/gale 4.jpg';
-import gale5 from '../img/gale 5.jpg';
-import gale6 from '../img/gale 6.jpg';
-import gale7 from '../img/gale 7.jpg';
+import gale1 from '../img/gale 1.webp';
+import gale2 from '../img/gale 2.webp';
+import gale3 from '../img/gale 3.webp';
+import gale4 from '../img/gale 4.webp';
+import gale5 from '../img/gale 5.webp';
+import gale6 from '../img/gale 6.webp';
+import gale7 from '../img/gale 7.webp';
 
 const GALERIA = [
   { id: 1, titulo: "Ceviche Mixto Especial", categoria: "platos", img: "https://images.unsplash.com/photo-1535400255456-984241443b29?auto=format&fit=crop&w=600&q=80" },
@@ -37,13 +38,24 @@ export default function Galeria() {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <Navbar />
+
       <main style={{ flex: 1 }}>
         <div style={{ textAlign: 'center', marginTop: '40px', padding: '0 20px' }}>
-          <h1 style={{ fontSize: '38px', color: '#fff', marginBottom: '8px' }}>Galería</h1>
+          <h1 style={{ fontSize: '38px', color: '#fff', marginBottom: '8px' }}>
+            Galería
+          </h1>
+
           <p style={{ color: 'var(--text-muted)', fontSize: '15px' }}>
             Conoce nuestros platos, ambientes y momentos especiales.
           </p>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', marginTop: '25px', flexWrap: 'wrap' }}>
+
+          <div style={{
+            display: 'flex',
+            justifyContent: 'center',
+            gap: '10px',
+            marginTop: '25px',
+            flexWrap: 'wrap'
+          }}>
             {['todos', 'platos', 'ambientes', 'bebidas', 'eventos'].map((cat) => (
               <button
                 key={cat}
@@ -60,12 +72,20 @@ export default function Galeria() {
         <div className="galeria-grid">
           {itemsFiltrados.map((item) => (
             <div key={item.id} className="galeria-item">
-              <img src={item.img} alt={item.titulo} />
-              <div className="galeria-overlay"><strong>{item.titulo}</strong></div>
+              <img
+                src={item.img}
+                alt={item.titulo}
+                loading="lazy"
+                decoding="async"
+              />
+              <div className="galeria-overlay">
+                <strong>{item.titulo}</strong>
+              </div>
             </div>
           ))}
         </div>
       </main>
+
       <Footer />
     </div>
   );

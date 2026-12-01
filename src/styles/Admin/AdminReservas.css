@@ -661,3 +661,36 @@
   .reservas-calendar-blank { min-height: 50px; }
   .reservas-calendar-day { padding: 5px; }
 }
+
+/* Selector de cantidad de personas en reservas online */
+.reservas-online-item p select {
+  min-width: 85px;
+  padding: 4px 7px;
+  border: 1px solid #45413b;
+  border-radius: 4px;
+  background: #111110;
+  color: #f3f0e9;
+  font-size: 10px;
+  cursor: pointer;
+  outline: none;
+}
+
+.reservas-online-item p select:focus {
+  border-color: var(--gold-secondary);
+}
+
+.reservas-online-item p select option {
+  background: #1b1b1a;
+  color: #f3f0e9;
+}
+
+/* Advertencias de capacidad en reservas */
+.reservas-warning {
+  color: #f0bd58;
+  background: rgba(240, 189, 88, 0.10);
+  border: 1px solid rgba(240, 189, 88, 0.35);
+  border-radius: 5px;
+  padding: 9px 11px;
+  font-size: 12px;
+  line-height: 1.5;
+}

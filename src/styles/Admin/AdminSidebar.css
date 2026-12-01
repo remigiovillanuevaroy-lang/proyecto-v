@@ -122,6 +122,42 @@
   font-size: 9px;
 }
 
+.admin-role-switch {
+  margin: -4px 0 10px 43px;
+}
+
+.admin-role-switch-button,
+.admin-role-switch-list button {
+  background: transparent;
+  border: 0;
+  color: var(--gold-secondary);
+  cursor: pointer;
+  font-size: 10px;
+  padding: 4px 0;
+  text-align: left;
+}
+
+.admin-role-switch-list {
+  display: grid;
+  margin-top: 3px;
+}
+
+.admin-role-switch-list button {
+  color: #e2d3b3;
+  padding: 5px 0;
+}
+
+.admin-role-switch-button:hover,
+.admin-role-switch-list button:hover {
+  color: #fff;
+}
+
+.admin-logout-error {
+  color: #fca5a5;
+  font-size: 11px;
+  margin: 0 0 8px;
+}
+
 .admin-logout-button {
   display: flex;
   align-items: center;

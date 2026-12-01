@@ -1,0 +1,147 @@
+.admin-comandas {
+  display: grid;
+  gap: 18px;
+}
+
+.admin-comandas-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-comandas-heading h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 19px;
+}
+
+.admin-comandas-heading p {
+  margin: 5px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.admin-comandas-heading button,
+.admin-comanda-card li > button {
+  border: 1px solid var(--border-gold);
+  border-radius: 5px;
+  padding: 8px 12px;
+  background: rgba(197, 157, 95, 0.12);
+  color: var(--gold-secondary);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.admin-comandas-heading button:disabled,
+.admin-comanda-card li > button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.admin-comandas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+
+.admin-comanda-card {
+  overflow: hidden;
+  border: 1px solid var(--border-dark);
+  border-radius: 7px;
+  background: var(--bg-card);
+}
+
+.admin-comanda-card > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-dark);
+}
+
+.admin-comanda-card > header div {
+  display: grid;
+  gap: 4px;
+}
+
+.admin-comanda-card > header strong {
+  color: var(--gold-secondary);
+  font-size: 14px;
+}
+
+.admin-comanda-card > header span,
+.admin-comanda-card time {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.admin-comanda-card ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  list-style: none;
+}
+
+.admin-comanda-card li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-comanda-item {
+  display: grid;
+  gap: 5px;
+}
+
+.admin-comanda-item strong {
+  color: #f5f2ec;
+  font-size: 13px;
+}
+
+.admin-comanda-status {
+  color: #aaa59d;
+  font-size: 10px;
+}
+
+.status-pendiente {
+  color: #f6c453;
+}
+
+.status-en-preparacion {
+  color: #63b3ed;
+}
+
+.status-listo {
+  color: #68d391;
+}
+
+.status-entregado {
+  color: #a0aec0;
+}
+
+.admin-comanda-empty-item,
+.admin-comandas-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.admin-comandas-error {
+  margin: 0;
+  color: #fca5a5;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .admin-comandas-heading {
+    align-items: flex-start;
+  }
+
+  .admin-comanda-card li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

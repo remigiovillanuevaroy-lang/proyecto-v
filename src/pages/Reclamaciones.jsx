@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { phoneCountryCodes } from '../data/phoneCountries';
+import { apiRequest } from '../lib/api';
 
 const countryNames = typeof Intl.DisplayNames === 'function'
   ? new Intl.DisplayNames(['es'], { type: 'region' })
@@ -30,6 +31,8 @@ export default function Reclamaciones() {
   const [tipo, setTipo] = useState('Reclamo');
   const [enviado, setEnviado] = useState(null);
   const [step, setStep] = useState(1);
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
   const [form, setForm] = useState(createInitialForm);
   const phoneInput = useRef(null);
   const selectedCountry = countries.find((country) => country.code === form.telefonoPais);
@@ -46,7 +49,7 @@ export default function Reclamaciones() {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const phoneDigits = form.telefono.replace(/\D/g, '');
     if (form.telefono && (phoneDigits.length < 6 || phoneDigits.length > 15)) {
@@ -60,27 +63,38 @@ export default function Reclamaciones() {
       return;
     }
 
-    const previos = JSON.parse(localStorage.getItem('mpp_reclamaciones') || '[]');
-    const codigo = `REC-${new Date().getFullYear()}-${String(previos.length + 1).padStart(3, '0')}`;
-    const nuevo = {
-      id: Date.now(), codigo, tipo,
-      fecha: new Date().toLocaleString('es-PE', { hour12: false }),
-      nombre: form.nombre,
-      codigoCliente: form.codigoCliente,
-      dni: `${form.tipoDoc}: ${form.dni}`,
-      telefono: form.telefono ? `+${selectedCountry.callingCode} ${form.telefono}` : 'No especificado',
-      correo: form.correo,
-      sede: form.sede,
-      asunto: form.asunto,
-      detalle: form.detalle,
-      peticion: form.peticion || 'Revisión y mejora del servicio.',
-      mesa: form.mesaComanda || 'No especificada',
-      monto: form.monto ? `S/ ${parseFloat(form.monto).toFixed(2)}` : 'N/A',
-      estado: 'Pendiente'
-    };
-    localStorage.setItem('mpp_reclamaciones', JSON.stringify([nuevo, ...previos]));
-    setEnviado(nuevo);
-    setStep(4);
+    setEnviando(true);
+    setError('');
+    try {
+      const resultado = await apiRequest('/reclamaciones', {
+        method: 'POST',
+        body: JSON.stringify({
+          tipo,
+          fecha_suceso: form.fecha,
+          nombre: form.nombre,
+          codigo_cliente: form.codigoCliente || null,
+          tipo_doc: form.tipoDoc,
+          dni: form.dni,
+          telefono: form.telefono ? `+${selectedCountry.callingCode} ${form.telefono}` : null,
+          correo: form.correo,
+          sede: form.sede,
+          mesa_comanda: form.mesaComanda || null,
+          monto: form.monto ? Number(form.monto) : null,
+          asunto: form.asunto,
+          detalle: form.detalle,
+          peticion: form.peticion || null,
+        }),
+      });
+      setEnviado({
+        ...resultado.reclamacion,
+        fecha: new Date(resultado.reclamacion.created_at).toLocaleString('es-PE', { hour12: false }),
+      });
+      setStep(4);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setEnviando(false);
+    }
   };
 
   const resetForm = () => {
@@ -129,9 +143,9 @@ export default function Reclamaciones() {
           {step === 4 && enviado ? (
             <div className="complaint-confirmation">
               <div className="complaint-success-mark" aria-hidden="true">✓</div>
-              <p className="complaint-eyebrow">Confirmación de demostración</p>
-              <h2>¡Tu solicitud está lista!</h2>
-              <p className="complaint-intro">Aquí verás la constancia final de tu solicitud. Conserva el código de referencia para consultarla.</p>
+              <p className="complaint-eyebrow">Constancia registrada</p>
+              <h2>¡Tu solicitud fue registrada!</h2>
+              <p className="complaint-intro">Conserva el código de referencia para consultar tu solicitud con el restaurante.</p>
               <div className="complaint-reference">
                 <span className="complaint-reference-label">Código de referencia</span>
                 <strong>{enviado.codigo}</strong>
@@ -141,7 +155,7 @@ export default function Reclamaciones() {
                   <div><span>Cliente</span><strong>{enviado.nombre}</strong></div>
                   <div><span>Correo de contacto</span><strong>{enviado.correo}</strong></div>
                 </div>
-                <p className="complaint-demo-note">Prototipo visual: la solicitud se guarda en este navegador y no se envía a un sistema externo.</p>
+                <p className="complaint-demo-note">La solicitud se guardó en la base de datos del restaurante. La respuesta debe gestionarse desde administración.</p>
               </div>
               <div className="complaint-next-steps">
                 <h3>Ten en cuenta</h3>
@@ -154,6 +168,7 @@ export default function Reclamaciones() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} noValidate={false}>
+              {error && <p role="alert" className="complaint-error">{error}</p>}
               {step === 1 && (
                 <section className="complaint-form-step">
                   <h2>Identificación del cliente</h2>
@@ -276,7 +291,7 @@ export default function Reclamaciones() {
 
               <div className="complaint-actions">
                 <button className="btn-outline-gold" type="button" onClick={() => setStep((current) => Math.max(1, current - 1))} disabled={step === 1}>‹ &nbsp; Atrás</button>
-                <button className="btn-gold" type="submit">{step === 3 ? 'Enviar solicitud' : 'Continuar'} &nbsp; ›</button>
+                <button className="btn-gold" type="submit" disabled={enviando}>{enviando ? 'Enviando...' : step === 3 ? 'Enviar solicitud' : 'Continuar'} &nbsp; ›</button>
               </div>
             </form>
           )}
