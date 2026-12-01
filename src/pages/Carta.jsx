@@ -6,8 +6,8 @@ import DishCard from '../components/DishCard';
 
 const API_URL = 'http://127.0.0.1:8000/api/platos';
 
-// Cargar las imágenes de src/img mediante Vite
-const imagenes = import.meta.glob('../img/*', {
+// La carta usa copias comprimidas; los originales se conservan en src/img.
+const imagenes = import.meta.glob('../img/optimized/carta*.jpg', {
   eager: true,
   query: '?url',
   import: 'default',
@@ -17,7 +17,7 @@ const imagenes = import.meta.glob('../img/*', {
 const obtenerImagen = (nombre) => {
   if (!nombre) return '';
 
-  return imagenes[`../img/${nombre}`] || '';
+  return imagenes[`../img/optimized/${nombre}`] || '';
 };
 
 export default function Carta() {
@@ -64,13 +64,14 @@ export default function Carta() {
     [productos]
   );
 
-  const renderProductos = useCallback((items) => (
+  const renderProductos = useCallback((items, priorizarPrimero = false) => (
     <div className="carta-grid">
-      {items.map((item) => (
+      {items.map((item, index) => (
         <DishCard
           key={item.id}
           item={item}
           image={obtenerImagen(item.imagen)}
+          priority={priorizarPrimero && index === 0}
         />
       ))}
     </div>
@@ -123,7 +124,7 @@ export default function Carta() {
             </h2>
 
             {bebidas.length > 0
-              ? renderProductos(bebidas)
+              ? renderProductos(bebidas, true)
               : (
                 <p style={{ color: '#fff' }}>
                   No hay bebidas disponibles.
@@ -135,7 +136,7 @@ export default function Carta() {
             </h2>
 
             {platos.length > 0
-              ? renderProductos(platos)
+              ? renderProductos(platos, bebidas.length === 0)
               : (
                 <p style={{ color: '#fff' }}>
                   No hay platos disponibles.

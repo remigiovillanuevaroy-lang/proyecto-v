@@ -25,3 +25,5 @@ Para configurar y ejecutar Laravel, consulta [backend/README.md](backend/README.
 npm run build
 npm run preview
 ```
+
+Para medir el rendimiento con Lighthouse, audita la versión de producción en `http://localhost:4173/carta`; el servidor de desarrollo de `npm run dev` suele mostrar una puntuación menor.
