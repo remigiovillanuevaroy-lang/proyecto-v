@@ -6,7 +6,7 @@ import DishCard from '../components/DishCard';
 
 const API_URL = 'http://127.0.0.1:8000/api/platos';
 
-// La carta usa copias comprimidas; los originales se conservan en src/img.
+// La carta usa copias comprimidas
 const imagenes = import.meta.glob('../img/optimized/carta*.jpg', {
   eager: true,
   query: '?url',
