@@ -137,6 +137,77 @@
 .booking-notes-field { grid-column: 1 / -1; }
 .booking-form-grid textarea { min-height: 82px; resize: vertical; }
 
+.booking-slot-field {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.booking-slot-field legend {
+  margin-bottom: 8px;
+  color: #e6dfd4;
+  font-size: 11px;
+}
+
+.booking-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.booking-slot {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 92px;
+  padding: 10px;
+  border: 1px solid rgba(197, 157, 95, 0.3);
+  border-radius: 6px;
+  background: rgba(18, 15, 12, 0.78);
+  color: #d2c19b;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.booking-slot strong { color: #f5f0e8; font-size: 16px; }
+.booking-slot span { color: #d2c19b; font-size: 10px; }
+.booking-slot small { color: #aaa08f; font-size: 9px; }
+.booking-slot.is-selected { border-color: #d3aa5e; background: rgba(137, 103, 44, 0.24); }
+.booking-slot.is-selected strong,
+.booking-slot.is-selected svg { color: #e2bf73; }
+.booking-slot:focus-visible { outline: 2px solid #f4e3b2; outline-offset: 2px; }
+
+.booking-slot-message,
+.booking-slot-error {
+  margin: 0;
+  color: var(--booking-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.booking-slot-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #ffb7a9;
+}
+
+.booking-slot-error button {
+  padding: 5px 8px;
+  border: 1px solid rgba(197, 157, 95, 0.45);
+  border-radius: 4px;
+  background: transparent;
+  color: #e2bf73;
+  cursor: pointer;
+  font: inherit;
+}
+
 .booking-primary-button,
 .booking-secondary-button,
 .booking-back-button {
@@ -161,6 +232,7 @@
 }
 
 .booking-primary-button:hover { border-color: #e3c578; background: #d1af61; }
+.booking-primary-button:disabled { border-color: #62573f; background: #544a38; color: #a59b88; cursor: not-allowed; }
 .booking-primary-button:focus-visible,
 .booking-secondary-button:focus-visible,
 .booking-back-button:focus-visible { outline: 2px solid #f4e3b2; outline-offset: 3px; }
@@ -403,6 +475,7 @@
   .booking-form { padding: 18px 15px; }
   .booking-form-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .booking-notes-field { grid-column: auto; }
+  .booking-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .booking-heading h1 { font-size: 27px; }
   .booking-heading p { font-size: 11px; }
   .booking-step { gap: 5px; font-size: 9px; }

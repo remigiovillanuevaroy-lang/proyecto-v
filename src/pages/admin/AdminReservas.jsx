@@ -15,6 +15,7 @@ const fechaComoClave = (fecha) =>
 
 const crearFormularioLocal = (fecha = fechaComoClave(new Date())) => ({
   fecha,
+  sede: 'Todas',
   nombre: '',
   personas: '40',
   motivo: 'Evento corporativo',
@@ -27,11 +28,13 @@ const crearFormularioLocal = (fecha = fechaComoClave(new Date())) => ({
 const adaptarReserva = (reserva) => ({
   ...reserva,
   mesa: reserva.mesa_numero || reserva.mesa?.numero || '',
+  turno: String(reserva.hora_reserva || reserva.turno || '').slice(0, 5),
   plataformaPago: reserva.plataforma_pago || 'Web',
 });
 
 const adaptarCierre = (cierre) => ({
   ...cierre,
+  sede: cierre.sede || 'Todas',
   fecha: String(cierre.fecha).slice(0, 10),
   desde: String(cierre.desde || '12:00').slice(0, 5),
   hasta: String(cierre.hasta || '23:00').slice(0, 5),
@@ -57,6 +60,7 @@ const leerRespuesta = async (respuesta) => {
 
 const datosCierreAPI = (cierre, estado = 'Cerrado') => ({
   fecha: cierre.fecha,
+  sede: cierre.sede === 'Todas' ? null : cierre.sede,
   nombre: cierre.nombre,
   personas: Number(cierre.personas),
   motivo: cierre.motivo,
@@ -78,6 +82,8 @@ export default function AdminReservas() {
   const [mesas, setMesas] = useState([]);
   const [reservas, setReservas] = useState([]);
   const [cierres, setCierres] = useState([]);
+  const [sedeMesas, setSedeMesas] = useState('Miraflores');
+  const [sedeAgenda, setSedeAgenda] = useState('Todas');
 
   const [cargando, setCargando] = useState(true);
 
@@ -89,6 +95,7 @@ export default function AdminReservas() {
     numero: '',
     capacidad: '4',
     zona: 'Salon',
+    sede: 'Miraflores',
   });
 
   const [mesVisible, setMesVisible] = useState(
@@ -109,6 +116,7 @@ export default function AdminReservas() {
     nombre: '',
     correo: '',
     telefono: '',
+    sede: 'Miraflores',
     fecha: fechaComoClave(new Date()),
     turno: '19:00',
     personas: '2',
@@ -270,6 +278,7 @@ export default function AdminReservas() {
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({
             numero: String(numero).padStart(2, '0'),
+            sede: nuevaMesa.sede,
             capacidad: Number(nuevaMesa.capacidad),
             zona: nuevaMesa.zona,
             estado: 'Libre',
@@ -288,7 +297,12 @@ export default function AdminReservas() {
       );
 
       setNuevaMesaAbierta(false);
-      setNuevaMesa({ numero: '', capacidad: '4', zona: 'Salon' });
+      setNuevaMesa({
+        numero: '',
+        capacidad: '4',
+        zona: 'Salon',
+        sede: nuevaMesa.sede,
+      });
       setMensaje(`Mesa ${agregada.numero} añadida correctamente.`);
     } catch (error) {
       setMensaje(error.message);
@@ -319,6 +333,7 @@ export default function AdminReservas() {
       payload = {
         mesa_id: mesa ? mesa.id : null,
         mesa_numero: mesa ? mesa.numero : null,
+        sede: mesa?.sede || reserva.sede || 'Miraflores',
       };
     } else if (campo === 'personas') {
       const cantidad = Number(valor);
@@ -377,7 +392,9 @@ export default function AdminReservas() {
     setFechaSeleccionada(fecha);
 
     const cierreExistente = cierres.find(
-      (cierre) => cierre.fecha === fecha
+      (cierre) =>
+        cierre.fecha === fecha &&
+        (cierre.sede || 'Todas') === (reservaLocal.sede || 'Todas')
     );
 
     setReservaLocal(
@@ -410,7 +427,9 @@ export default function AdminReservas() {
     }
 
     const cierrePrevio = cierres.find(
-      (cierre) => cierre.fecha === fechaSeleccionada
+      (cierre) =>
+        cierre.fecha === fechaSeleccionada &&
+        (cierre.sede || 'Todas') === (reservaLocal.sede || 'Todas')
     );
 
     const payload = datosCierreAPI(
@@ -522,6 +541,21 @@ export default function AdminReservas() {
     .sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
 
   const reservasActivas = mesas.filter((mesa) => mesa.habilitada).length;
+  const mesasDeSede = mesas.filter(
+    (mesa) => (mesa.sede || 'Miraflores') === sedeMesas
+  );
+  const reservasDelDia = reservas.filter((reserva) =>
+    String(reserva.fecha || '').slice(0, 10) === fechaSeleccionada &&
+    !['Cancelada', 'Terminada', 'No asistio'].includes(reserva.estado) &&
+    (sedeAgenda === 'Todas' || (reserva.sede || 'Miraflores') === sedeAgenda)
+  );
+  const reservasPorHorario = Object.entries(
+    reservasDelDia.reduce((grupos, reserva) => {
+      const hora = reserva.turno || 'Hora por coordinar';
+      grupos[hora] = [...(grupos[hora] || []), reserva];
+      return grupos;
+    }, {})
+  ).sort(([horaA], [horaB]) => horaA.localeCompare(horaB));
 
   const crearReservaCliente = async (event) => {
     event.preventDefault();
@@ -533,7 +567,7 @@ export default function AdminReservas() {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           ...nuevaReserva,
-          sede: 'Mi Propiedad Privada',
+          sede: nuevaReserva.sede,
           personas: Number(nuevaReserva.personas),
           hora_reserva: nuevaReserva.turno,
           duracion: 90,
@@ -546,6 +580,7 @@ export default function AdminReservas() {
         nombre: '',
         correo: '',
         telefono: '',
+        sede: 'Miraflores',
         fecha: fechaComoClave(new Date()),
         turno: '19:00',
         personas: '2',
@@ -600,7 +635,18 @@ export default function AdminReservas() {
               <div className="reservas-panel">
                 <div className="reservas-panel-heading">
                   <h3>Mapa de Mesas</h3>
-                  <span>{mesas.length} mesas</span>
+                  <span>{mesasDeSede.length} mesas · {sedeMesas}</span>
+
+                  <label className="reservas-sede-filter">
+                    Sede
+                    <select
+                      value={sedeMesas}
+                      onChange={(event) => setSedeMesas(event.target.value)}
+                    >
+                      <option>Miraflores</option>
+                      <option>San Isidro</option>
+                    </select>
+                  </label>
 
                   <div className="reservas-legend">
                     <span className="legend-libre">● Libre</span>
@@ -610,7 +656,7 @@ export default function AdminReservas() {
                 </div>
 
                 <div className="reservas-table-map">
-                  {mesas.map((mesa) => (
+                  {mesasDeSede.map((mesa) => (
                     <button
                       type="button"
                       key={mesa.id}
@@ -649,6 +695,7 @@ export default function AdminReservas() {
                             numero: String(siguienteNumero),
                             capacidad: '4',
                             zona: 'Salon',
+                            sede: sedeMesas,
                           });
 
                           setNuevaMesaAbierta(true);
@@ -665,6 +712,7 @@ export default function AdminReservas() {
                     <thead>
                       <tr>
                         <th>Mesa</th>
+                        <th>Sede</th>
                         <th>Capacidad</th>
                         <th>Zona</th>
                         <th>Estado</th>
@@ -674,12 +722,13 @@ export default function AdminReservas() {
                     </thead>
 
                     <tbody>
-                      {mesas.map((mesa) => (
+                      {mesasDeSede.map((mesa) => (
                         <tr
                           key={mesa.id}
                           className={mesa.estado === 'Fuera de servicio' ? 'row-out-of-service' : ''}
                         >
                           <td>Mesa {mesa.numero}</td>
+                          <td>{mesa.sede || 'Miraflores'}</td>
                           <td>{mesa.capacidad} personas</td>
                           <td>{mesa.zona}</td>
 
@@ -749,6 +798,22 @@ export default function AdminReservas() {
                 {canManageTables && nuevaMesaAbierta && (
                   <form className="reservas-new-table-form" onSubmit={guardarNuevaMesa}>
                     <strong>Añadir nueva mesa</strong>
+
+                    <label>
+                      Sede
+                      <select
+                        value={nuevaMesa.sede}
+                        onChange={(event) =>
+                          setNuevaMesa((actual) => ({
+                            ...actual,
+                            sede: event.target.value,
+                          }))
+                        }
+                      >
+                        <option>Miraflores</option>
+                        <option>San Isidro</option>
+                      </select>
+                    </label>
 
                     <label>
                       Número de Mesa
@@ -829,6 +894,72 @@ export default function AdminReservas() {
 
             <aside className="reservas-panel reservas-online-panel">
 
+              <section className="reservas-agenda" aria-label="Agenda de reservas por horario">
+                <div className="reservas-agenda-heading">
+                  <h3>Agenda por horario</h3>
+                  <label>
+                    Fecha
+                    <input
+                      type="date"
+                      value={fechaSeleccionada}
+                      onChange={(event) => setFechaSeleccionada(event.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Sede
+                    <select
+                      value={sedeAgenda}
+                      onChange={(event) => setSedeAgenda(event.target.value)}
+                    >
+                      <option>Todas</option>
+                      <option>Miraflores</option>
+                      <option>San Isidro</option>
+                    </select>
+                  </label>
+                </div>
+
+                {reservasPorHorario.length === 0 ? (
+                  <p className="reservas-empty">
+                    No hay reservas activas para esta fecha y sede.
+                  </p>
+                ) : (
+                  <div className="reservas-agenda-list">
+                    {reservasPorHorario.map(([hora, reservasHorario]) => (
+                      <article className="reservas-agenda-slot" key={hora}>
+                        <div className="reservas-agenda-slot-heading">
+                          <strong>{hora}</strong>
+                          <span>
+                            {reservasHorario.length}{' '}
+                            {reservasHorario.length === 1 ? 'reserva' : 'reservas'}
+                            {' · '}
+                            {reservasHorario.reduce(
+                              (total, reserva) => total + Number(reserva.personas || 0),
+                              0
+                            )}{' '}
+                            personas
+                          </span>
+                        </div>
+                        <ul>
+                          {reservasHorario.map((reserva) => (
+                            <li key={reserva.id}>
+                              <strong>{reserva.nombre || 'Reserva de local'}</strong>
+                              <span>
+                                {reserva.sede || 'Miraflores'}
+                                {' · '}
+                                {reserva.personas || 1}{' '}
+                                {Number(reserva.personas) === 1 ? 'persona' : 'personas'}
+                                {' · '}
+                                {reserva.mesa ? `Mesa ${reserva.mesa}` : 'Mesa por asignar'}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+
               <div className="reservas-panel-heading">
                 <h3>Reservas de la Página</h3>
                 <span>{reservas.length} registradas</span>
@@ -853,6 +984,18 @@ export default function AdminReservas() {
                       onChange={(event) => setNuevaReserva({ ...nuevaReserva, nombre: event.target.value })}
                       required
                     />
+                  </label>
+                  <label>
+                    Sede
+                    <select
+                      value={nuevaReserva.sede}
+                      onChange={(event) =>
+                        setNuevaReserva({ ...nuevaReserva, sede: event.target.value })
+                      }
+                    >
+                      <option>Miraflores</option>
+                      <option>San Isidro</option>
+                    </select>
                   </label>
                   <label>
                     Correo
@@ -893,7 +1036,7 @@ export default function AdminReservas() {
                     <input
                       type="number"
                       min="1"
-                      max="30"
+                      max="20"
                       value={nuevaReserva.personas}
                       onChange={(event) => setNuevaReserva({ ...nuevaReserva, personas: event.target.value })}
                       required
@@ -931,9 +1074,16 @@ export default function AdminReservas() {
                             }
                           >
                             <option value="">Sin asignar</option>
-                            {mesas.map((mesa) => (
+                            {(mesas.filter(
+                              (mesa) => (mesa.sede || 'Miraflores') === (reserva.sede || 'Miraflores')
+                            ).length > 0
+                              ? mesas.filter(
+                                  (mesa) => (mesa.sede || 'Miraflores') === (reserva.sede || 'Miraflores')
+                                )
+                              : mesas
+                            ).map((mesa) => (
                               <option key={mesa.id} value={mesa.numero} disabled={!mesa.habilitada}>
-                                Mesa {mesa.numero}
+                                Mesa {mesa.numero} · {mesa.sede || 'Miraflores'}
                               </option>
                             ))}
                           </select>
@@ -1045,6 +1195,8 @@ export default function AdminReservas() {
 
                     <small>
                       {proximoCierre.motivo} · {proximoCierre.nombre}
+                      {' · '}
+                      {proximoCierre.sede || 'Todas'}
                     </small>
                   </>
                 ) : (
@@ -1103,6 +1255,8 @@ export default function AdminReservas() {
                       {cierre ? (
                         <small>
                           {esCierre ? 'Cerrado' : 'Reservado'}
+                          {' · '}
+                          {cierre.sede || 'Todas'}
                           <br />
                           {cierre.motivo}
                         </small>
@@ -1159,6 +1313,19 @@ export default function AdminReservas() {
                       placeholder="Empresa o persona"
                       required
                     />
+                  </label>
+
+                  <label>
+                    Afecta a
+                    <select
+                      name="sede"
+                      value={reservaLocal.sede}
+                      onChange={actualizarReservaLocal}
+                    >
+                      <option>Todas</option>
+                      <option>Miraflores</option>
+                      <option>San Isidro</option>
+                    </select>
                   </label>
 
                   <label>
@@ -1273,7 +1440,9 @@ export default function AdminReservas() {
                           )}
                         </strong>
 
-                        <small>{cierre.nombre} · {cierre.motivo}</small>
+                        <small>
+                          {cierre.nombre} · {cierre.motivo} · {cierre.sede || 'Todas'}
+                        </small>
                       </span>
 
                       <button

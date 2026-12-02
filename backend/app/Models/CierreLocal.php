@@ -10,6 +10,7 @@ class CierreLocal extends Model
 
     protected $fillable = [
         'fecha',
+        'sede',
         'nombre',
         'personas',
         'motivo',

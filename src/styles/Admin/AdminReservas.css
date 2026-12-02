@@ -78,6 +78,25 @@
   white-space: nowrap;
 }
 
+.reservas-sede-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: #aaa59d;
+  font-size: 9px;
+}
+
+.reservas-sede-filter select {
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 1px solid #45413b;
+  border-radius: 4px;
+  background: #111110;
+  color: #f3f0e9;
+  font-size: 9px;
+}
+
 .legend-libre { color: #caa354; }
 .legend-ocupada { color: #99938b; }
 .legend-cobrar { color: #a7a4a0; }
@@ -239,6 +258,96 @@
   overflow-y: auto;
 }
 
+.reservas-agenda {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #32312f;
+}
+
+.reservas-agenda-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.reservas-agenda-heading h3 {
+  flex: 1 1 100%;
+  margin: 0 0 2px;
+  font-size: 13px;
+}
+
+.reservas-agenda-heading label {
+  display: grid;
+  gap: 4px;
+  color: #aaa59d;
+  font-size: 9px;
+}
+
+.reservas-agenda-heading input,
+.reservas-agenda-heading select {
+  min-height: 29px;
+  padding: 4px 7px;
+  border: 1px solid #45413b;
+  border-radius: 4px;
+  background: #111110;
+  color: #f3f0e9;
+  font-size: 9px;
+}
+
+.reservas-agenda-list {
+  display: grid;
+  gap: 7px;
+}
+
+.reservas-agenda-slot {
+  padding: 8px;
+  border: 1px solid #35332f;
+  border-radius: 5px;
+  background: #171716;
+}
+
+.reservas-agenda-slot-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #d7b76b;
+  font-size: 10px;
+}
+
+.reservas-agenda-slot-heading span {
+  color: #aaa59d;
+  font-size: 9px;
+  text-align: right;
+}
+
+.reservas-agenda-slot ul {
+  display: grid;
+  gap: 6px;
+  margin: 7px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reservas-agenda-slot li {
+  display: grid;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px solid #2c2b28;
+  font-size: 9px;
+}
+
+.reservas-agenda-slot li strong {
+  color: #f0ece4;
+  font-weight: 600;
+}
+
+.reservas-agenda-slot li span {
+  color: #aaa59d;
+  line-height: 1.4;
+}
+
 .reservas-online-panel .reservas-panel-heading {
   flex-wrap: wrap;
   justify-content: space-between;
@@ -332,6 +441,7 @@
   .reservas-table-map { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .reservas-local-form { grid-template-columns: 1fr; }
   .reservas-status-editor select { flex-basis: 100%; }
+  .reservas-sede-filter { margin-left: 0; }
 }
 
 .reservas-management-heading {

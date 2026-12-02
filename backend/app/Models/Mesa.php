@@ -11,6 +11,7 @@ class Mesa extends Model
 
     protected $fillable = [
         'numero',
+        'sede',
         'capacidad',
         'zona',
         'estado',

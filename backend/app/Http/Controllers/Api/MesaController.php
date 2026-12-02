@@ -22,9 +22,9 @@ class MesaController extends Controller
     {
         $mesa = Mesa::find($id);
 
-        if (!$mesa) {
+        if (! $mesa) {
             return response()->json([
-                'mensaje' => 'Mesa no encontrada.'
+                'mensaje' => 'Mesa no encontrada.',
             ], 404);
         }
 
@@ -36,11 +36,12 @@ class MesaController extends Controller
     {
         $datos = $request->validate([
             'numero' => 'required|string|max:10|unique:mesas,numero',
+            'sede' => 'sometimes|required|string|max:60',
             'capacidad' => 'required|integer|min:1',
             'zona' => 'required|string|max:50',
             'estado' => [
                 'sometimes',
-                Rule::in(['Libre', 'Ocupada', 'Reservada', 'Fuera de servicio'])
+                Rule::in(['Libre', 'Ocupada', 'Reservada', 'Fuera de servicio']),
             ],
             'motivo' => 'nullable|string|max:200',
             'habilitada' => 'sometimes|boolean',
@@ -50,7 +51,7 @@ class MesaController extends Controller
 
         return response()->json([
             'mensaje' => 'Mesa registrada correctamente.',
-            'mesa' => $mesa
+            'mesa' => $mesa,
         ], 201);
     }
 
@@ -59,9 +60,9 @@ class MesaController extends Controller
     {
         $mesa = Mesa::find($id);
 
-        if (!$mesa) {
+        if (! $mesa) {
             return response()->json([
-                'mensaje' => 'Mesa no encontrada.'
+                'mensaje' => 'Mesa no encontrada.',
             ], 404);
         }
 
@@ -71,13 +72,14 @@ class MesaController extends Controller
                 'required',
                 'string',
                 'max:10',
-                Rule::unique('mesas', 'numero')->ignore($mesa->id)
+                Rule::unique('mesas', 'numero')->ignore($mesa->id),
             ],
+            'sede' => 'sometimes|required|string|max:60',
             'capacidad' => 'sometimes|required|integer|min:1',
             'zona' => 'sometimes|required|string|max:50',
             'estado' => [
                 'sometimes',
-                Rule::in(['Libre', 'Ocupada', 'Reservada', 'Fuera de servicio'])
+                Rule::in(['Libre', 'Ocupada', 'Reservada', 'Fuera de servicio']),
             ],
             'motivo' => 'nullable|string|max:200',
             'habilitada' => 'sometimes|boolean',
@@ -88,7 +90,7 @@ class MesaController extends Controller
             $mesa->comandas()->where('estado', 'Abierta')->exists()
         ) {
             return response()->json([
-                'mensaje' => 'No se puede liberar una mesa mientras tenga una comanda abierta.'
+                'mensaje' => 'No se puede liberar una mesa mientras tenga una comanda abierta.',
             ], 422);
         }
 
@@ -96,7 +98,7 @@ class MesaController extends Controller
 
         return response()->json([
             'mensaje' => 'Mesa actualizada correctamente.',
-            'mesa' => $mesa->fresh()
+            'mesa' => $mesa->fresh(),
         ]);
     }
 
@@ -105,28 +107,28 @@ class MesaController extends Controller
     {
         $mesa = Mesa::find($id);
 
-        if (!$mesa) {
+        if (! $mesa) {
             return response()->json([
-                'mensaje' => 'Mesa no encontrada.'
+                'mensaje' => 'Mesa no encontrada.',
             ], 404);
         }
 
         if ($mesa->reservas()->exists()) {
             return response()->json([
-                'mensaje' => 'No se puede eliminar esta mesa porque tiene reservas asociadas.'
+                'mensaje' => 'No se puede eliminar esta mesa porque tiene reservas asociadas.',
             ], 422);
         }
 
         if ($mesa->comandas()->where('estado', 'Abierta')->exists()) {
             return response()->json([
-                'mensaje' => 'No se puede eliminar una mesa mientras tenga una comanda abierta.'
+                'mensaje' => 'No se puede eliminar una mesa mientras tenga una comanda abierta.',
             ], 422);
         }
 
         $mesa->delete();
 
         return response()->json([
-            'mensaje' => 'Mesa eliminada correctamente.'
+            'mensaje' => 'Mesa eliminada correctamente.',
         ]);
     }
 }

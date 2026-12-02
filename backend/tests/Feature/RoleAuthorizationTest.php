@@ -3,10 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\CategoriaPlato;
-use App\Models\AuditLog;
 use App\Models\Comanda;
-use App\Models\ComandaItem;
 use App\Models\Insumo;
+use App\Models\Mesa;
 use App\Models\Plato;
 use App\Models\Role;
 use App\Models\User;
@@ -144,6 +143,15 @@ class RoleAuthorizationTest extends TestCase
     public function test_public_reservation_endpoints_do_not_expose_or_accept_admin_fields(): void
     {
         $fecha = now()->addDay()->toDateString();
+        Mesa::create([
+            'numero' => 'PUB-01',
+            'sede' => 'Miraflores',
+            'capacidad' => 4,
+            'zona' => 'Salón',
+            'estado' => 'Libre',
+            'habilitada' => true,
+        ]);
+
         $response = $this->postJson('/api/reservas', [
             'nombre' => 'Cliente Público',
             'correo' => 'cliente@example.com',
@@ -164,10 +172,13 @@ class RoleAuthorizationTest extends TestCase
         $this->assertSame('0.00', $response->json('reserva.importe'));
         $this->assertSame('Web', $response->json('reserva.origen'));
 
-        $availability = $this->getJson("/api/reservas/disponibilidad?fecha={$fecha}")
+        $availability = $this->getJson(
+            "/api/reservas/disponibilidad?fecha={$fecha}&sede=Miraflores&personas=2"
+        )
             ->assertOk();
-        $this->assertSame('19:00', substr((string) $availability->json('0.hora_reserva'), 0, 5));
-        $this->assertArrayNotHasKey('correo', $availability->json('0'));
+        $availableHours = array_column($availability->json('horarios'), 'hora');
+        $this->assertNotContains('19:00', $availableHours);
+        $this->assertArrayNotHasKey('correo', $availability->json('horarios.0'));
 
         $this->getJson('/api/cierres-local')->assertUnauthorized();
         $this->getJson('/api/cierres-local/publicos')->assertOk();

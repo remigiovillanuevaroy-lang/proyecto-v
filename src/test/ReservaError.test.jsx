@@ -7,18 +7,26 @@ import Reservas from '../pages/Reservas';
 
 const testRunner = typeof jest !== 'undefined' ? jest : vi;
 
-async function submitNoAvailability() {
+async function submitReservationThatBecameUnavailable() {
   render(
     <MemoryRouter>
       <Reservas />
     </MemoryRouter>
   );
 
+  await screen.findByRole('button', { name: /19:00/ });
   await userEvent.type(screen.getByLabelText('DNI / Documento'), '12345678');
   await userEvent.type(screen.getByLabelText('Nombre completo'), 'Cliente Prueba');
   await userEvent.type(screen.getByLabelText('Correo electrónico'), 'cliente@example.com');
   await userEvent.type(screen.getByLabelText('Teléfono'), '912345678');
   await userEvent.click(screen.getByRole('button', { name: 'Continuar con la reserva' }));
+  await screen.findByRole('heading', { name: 'Confirma tu reserva' });
+  await userEvent.click(screen.getByRole('checkbox', {
+    name: 'Acepto las políticas de privacidad y cancelación.'
+  }));
+  await userEvent.click(screen.getByRole('button', {
+    name: /Confirmar garantía/
+  }));
 
   await waitFor(() => expect(Swal.fire).toHaveBeenCalled());
 }
@@ -33,21 +41,25 @@ describe('Avisos de error en reservas', () => {
     global.fetch = testRunner.fn()
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => [{
-          id: 1,
-          numero: '01',
-          capacidad: 2,
-          estado: 'Libre',
-          habilitada: true
-        }]
+        json: async () => ({
+          horarios: [{
+            hora: '19:00',
+            turno: 'Cena',
+            mesas_disponibles: 1,
+            mesa: { id: 1, numero: '01', capacidad: 4 }
+          }]
+        })
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 422,
+        json: async () => ({
+          errors: { hora_reserva: ['Ese horario ya no está disponible.'] }
+        })
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => []
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => []
+        json: async () => ({ horarios: [] })
       });
   });
 
@@ -62,15 +74,15 @@ describe('Avisos de error en reservas', () => {
     alertaSpy.mockRestore();
   });
 
-  it('usa colores legibles en modo oscuro y elimina el aviso duplicado', async () => {
+  it('avisa cuando el servidor detecta que el horario se ocupó antes de confirmar', async () => {
     window.matchMedia = () => ({ matches: true });
-    await submitNoAvailability();
+    await submitReservationThatBecameUnavailable();
 
     await waitFor(() => {
       expect(alertaSpy).toHaveBeenCalledWith(expect.objectContaining({
         icon: 'warning',
         title: 'No hay disponibilidad',
-        text: 'No hay una mesa disponible para esa cantidad de personas y horario. Prueba otro horario o una cantidad menor.',
+        text: 'Ese horario ya no está disponible.',
         confirmButtonText: 'Entendido',
         background: '#1c1814',
         color: '#f5f0e8',
@@ -85,7 +97,7 @@ describe('Avisos de error en reservas', () => {
 
   it('usa un fondo claro con texto oscuro en modo claro', async () => {
     window.matchMedia = () => ({ matches: false });
-    await submitNoAvailability();
+    await submitReservationThatBecameUnavailable();
 
     expect(alertaSpy).toHaveBeenCalledWith(expect.objectContaining({
       background: '#fffaf1',
@@ -94,5 +106,29 @@ describe('Avisos de error en reservas', () => {
         popup: expect.stringContaining('booking-alert-light')
       })
     }));
+  });
+
+  it('muestra en cuadros solo los horarios que devuelve como disponibles la API', async () => {
+    global.fetch = testRunner.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        horarios: [{
+          hora: '19:00',
+          turno: 'Cena',
+          mesas_disponibles: 2,
+          mesa: { id: 1, numero: '01', capacidad: 4 }
+        }]
+      })
+    });
+
+    render(
+      <MemoryRouter>
+        <Reservas />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('button', { name: /19:00/ })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Hora' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /20:30/ })).not.toBeInTheDocument();
   });
 });

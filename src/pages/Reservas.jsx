@@ -71,12 +71,14 @@ const leerRespuesta = async (respuesta) => {
       ? Object.values(datos.errors).flat()[0]
       : null;
 
-    throw new Error(
+    const error = new Error(
       primerError ||
       datos.message ||
       datos.mensaje ||
       'Ocurrió un error al comunicarse con el servidor.'
     );
+    error.status = respuesta.status;
+    throw error;
   }
 
   return datos;
@@ -102,10 +104,12 @@ export default function Reservas() {
   const [metodoPago, setMetodoPago] = useState('Tarjeta');
   const [aceptaPoliticas, setAceptaPoliticas] = useState(false);
   const [reservaConfirmada, setReservaConfirmada] = useState(null);
-  const [segundosRestantes, setSegundosRestantes] = useState(600);
-  const [fechaRetencion, setFechaRetencion] = useState(null);
   const [mesaSugerida, setMesaSugerida] = useState(null);
   const [procesando, setProcesando] = useState(false);
+  const [horariosDisponibles, setHorariosDisponibles] = useState([]);
+  const [cargandoDisponibilidad, setCargandoDisponibilidad] = useState(true);
+  const [errorDisponibilidad, setErrorDisponibilidad] = useState('');
+  const [recargarDisponibilidad, setRecargarDisponibilidad] = useState(0);
 
   const mostrarErrorReserva = useCallback((mensaje) => {
     const esDisponibilidad = /disponibilidad|disponible|local está cerrado/i.test(mensaje);
@@ -134,37 +138,56 @@ export default function Reservas() {
     });
   }, []);
 
-  // Cuenta regresiva de la retención de la reserva
+  // Consultar disponibilidad al cambiar la sede, fecha o cantidad de personas.
   useEffect(() => {
-    if (paso !== 2 || !fechaRetencion) return undefined;
+    const controlador = new AbortController();
+    let activo = true;
+    const parametros = new URLSearchParams({
+      fecha: form.fecha,
+      sede: form.sede,
+      personas: form.personas
+    });
 
-    const actualizarCuentaRegresiva = () => {
-      const restantes = Math.max(
-        0,
-        Math.ceil((fechaRetencion - Date.now()) / 1000)
-      );
+    setHorariosDisponibles([]);
+    setCargandoDisponibilidad(true);
+    setErrorDisponibilidad('');
 
-      setSegundosRestantes(restantes);
+    fetch(`${API_URL}/reservas/disponibilidad?${parametros}`, {
+      headers: { Accept: 'application/json' },
+      signal: controlador.signal
+    })
+      .then(leerRespuesta)
+      .then((datos) => {
+        if (!activo) return;
 
-      if (restantes === 0) {
-        setFechaRetencion(null);
-        setPaso(1);
-        setMesaSugerida(null);
-        mostrarErrorReserva(
-          'La retención venció. Vuelve a elegir tu horario para continuar.'
+        const horarios = datos.horarios || [];
+        setHorariosDisponibles(horarios);
+        setForm((actual) => ({
+          ...actual,
+          turno: horarios.some((horario) => horario.hora === actual.turno)
+            ? actual.turno
+            : horarios[0]?.hora || ''
+        }));
+      })
+      .catch((error) => {
+        if (!activo || error.name === 'AbortError') return;
+
+        console.error('Error consultando disponibilidad:', error);
+        setHorariosDisponibles([]);
+        setErrorDisponibilidad(
+          error.message || 'No se pudo consultar la disponibilidad.'
         );
-      }
+        setForm((actual) => ({ ...actual, turno: '' }));
+      })
+      .finally(() => {
+        if (activo) setCargandoDisponibilidad(false);
+      });
+
+    return () => {
+      activo = false;
+      controlador.abort();
     };
-
-    actualizarCuentaRegresiva();
-
-    const temporizador = window.setInterval(
-      actualizarCuentaRegresiva,
-      1000
-    );
-
-    return () => window.clearInterval(temporizador);
-  }, [paso, fechaRetencion, mostrarErrorReserva]);
+  }, [form.fecha, form.personas, form.sede, recargarDisponibilidad]);
 
   // Control de campos del formulario
   const handleChange = (e) => {
@@ -189,101 +212,38 @@ export default function Reservas() {
       [name]: newValue
     }));
 
+    if (['fecha', 'personas', 'sede'].includes(name)) {
+      setMesaSugerida(null);
+      setHorariosDisponibles([]);
+      setCargandoDisponibilidad(true);
+      setErrorDisponibilidad('');
+    }
   };
 
-  // Consultar disponibilidad real en la base de datos
+  // Solo permite continuar con un horario que la API confirmó como disponible.
   const handleSubmit = async (e) => {
     e.preventDefault();
-    try {
-      const [respuestaMesas, respuestaReservas, respuestaCierres] =
-        await Promise.all([
-          fetch(`${API_URL}/mesas`, {
-            headers: { Accept: 'application/json' }
-          }),
-          fetch(`${API_URL}/reservas/disponibilidad?fecha=${encodeURIComponent(form.fecha)}`, {
-            headers: { Accept: 'application/json' }
-          }),
-          fetch(`${API_URL}/cierres-local/publicos`, {
-            headers: { Accept: 'application/json' }
-          })
-        ]);
 
-      const [mesas, reservasExistentes, cierres] = await Promise.all([
-        leerRespuesta(respuestaMesas),
-        leerRespuesta(respuestaReservas),
-        leerRespuesta(respuestaCierres)
-      ]);
+    if (cargandoDisponibilidad) return;
 
-      // Verificar si existe un cierre público
-      const cierreActivo = cierres.some((cierre) =>
-        cierre.fecha === form.fecha &&
-        cierre.estado === 'Cerrado' &&
-        Boolean(cierre.cierra_publico)
-      );
-
-      if (cierreActivo) {
-        mostrarErrorReserva(
-          'No hay disponibilidad para esa fecha. El local está cerrado; elige otro día.'
-        );
-        return;
-      }
-
-      const personas = Number(form.personas);
-
-      // Identificar mesas ocupadas en el horario seleccionado
-      const ocupadas = new Set(
-        reservasExistentes
-          .filter((reserva) => {
-            const horaReserva = String(
-              reserva.hora_reserva || reserva.turno || ''
-            ).slice(0, 5);
-
-            return (
-              reserva.fecha === form.fecha &&
-              horaReserva === form.turno &&
-              ![
-                'Cancelada',
-                'Terminada',
-                'No asistio'
-              ].includes(reserva.estado) &&
-              reserva.mesa_numero
-            );
-          })
-          .map((reserva) => String(reserva.mesa_numero))
-      );
-
-      // Buscar mesas habilitadas con capacidad suficiente
-      const disponibles = mesas.filter((mesa) =>
-        mesa.habilitada &&
-        ![
-          'Ocupada',
-          'Reservada',
-          'Fuera de servicio'
-        ].includes(mesa.estado) &&
-        Number(mesa.capacidad) >= personas &&
-        !ocupadas.has(String(mesa.numero))
-      );
-
-      if (disponibles.length === 0) {
-        mostrarErrorReserva(
-          'No hay una mesa disponible para esa cantidad de personas y horario. Prueba otro horario o una cantidad menor.'
-        );
-        return;
-      }
-
-      setMesaSugerida(disponibles[0]);
-      setSegundosRestantes(600);
-      setFechaRetencion(Date.now() + 10 * 60 * 1000);
-      setPaso(2);
-
-    } catch (error) {
-      console.error('Error consultando disponibilidad:', error);
-
-      mostrarErrorReserva(
-        error.message ||
-        'No se pudo consultar la disponibilidad. Inténtalo nuevamente.'
-      );
+    if (errorDisponibilidad) {
+      mostrarErrorReserva(errorDisponibilidad);
+      return;
     }
+
+    const horario = horariosDisponibles.find(
+      (item) => item.hora === form.turno
+    );
+
+    if (!horario) {
+      mostrarErrorReserva(
+        'No hay horarios disponibles para esa fecha, sede y cantidad de personas.'
+      );
+      return;
+    }
+
+    setMesaSugerida(horario.mesa);
+    setPaso(2);
   };
 
   // Registrar reserva en Laravel y MariaDB
@@ -291,16 +251,6 @@ export default function Reservas() {
     if (!aceptaPoliticas) {
       mostrarErrorReserva(
         'Acepta las políticas para confirmar la garantía.'
-      );
-      return;
-    }
-
-    if (segundosRestantes <= 0) {
-      setPaso(1);
-      setFechaRetencion(null);
-      setMesaSugerida(null);
-      mostrarErrorReserva(
-        'La retención venció. Vuelve a elegir tu horario para continuar.'
       );
       return;
     }
@@ -374,11 +324,16 @@ export default function Reservas() {
       };
 
       setReservaConfirmada(nueva);
-      setFechaRetencion(null);
       setPaso(3);
 
     } catch (error) {
       console.error('Error registrando reserva:', error);
+
+      if (error.status === 422) {
+        setPaso(1);
+        setMesaSugerida(null);
+        setRecargarDisponibilidad((actual) => actual + 1);
+      }
 
       mostrarErrorReserva(
         error.message ||
@@ -395,9 +350,7 @@ export default function Reservas() {
     setPaso(1);
     setReservaConfirmada(null);
     setAceptaPoliticas(false);
-    setFechaRetencion(null);
     setMesaSugerida(null);
-    setSegundosRestantes(600);
     setMetodoPago('Tarjeta');
 
     setForm({
@@ -592,24 +545,6 @@ export default function Reservas() {
                 </label>
 
                 <label>
-                  Hora
-
-                  <select
-                    name="turno"
-                    value={form.turno}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="13:00">13:00 · Almuerzo</option>
-                    <option value="14:30">14:30 · Almuerzo</option>
-                    <option value="19:00">19:00 · Cena</option>
-                    <option value="20:00">20:00 · Cena</option>
-                    <option value="20:30">20:30 · Cena</option>
-                    <option value="22:00">22:00 · Cena</option>
-                  </select>
-                </label>
-
-                <label>
                   Número de personas
 
                   <select
@@ -629,6 +564,59 @@ export default function Reservas() {
                   </select>
                 </label>
 
+                <fieldset className="booking-slot-field">
+                  <legend>Elige una hora disponible</legend>
+
+                  {cargandoDisponibilidad && (
+                    <p className="booking-slot-message" role="status">
+                      Consultando horarios disponibles...
+                    </p>
+                  )}
+
+                  {errorDisponibilidad && (
+                    <div className="booking-slot-error" role="alert">
+                      <span>{errorDisponibilidad}</span>
+                      <button
+                        type="button"
+                        onClick={() => setRecargarDisponibilidad((actual) => actual + 1)}
+                      >
+                        Volver a consultar
+                      </button>
+                    </div>
+                  )}
+
+                  {!cargandoDisponibilidad && !errorDisponibilidad && horariosDisponibles.length === 0 && (
+                    <p className="booking-slot-message" role="status">
+                      No hay horarios disponibles. Prueba otra fecha, sede o cantidad de personas.
+                    </p>
+                  )}
+
+                  {!cargandoDisponibilidad && horariosDisponibles.length > 0 && (
+                    <div className="booking-slot-grid">
+                      {horariosDisponibles.map((horario) => (
+                        <button
+                          key={horario.hora}
+                          type="button"
+                          className={`booking-slot${form.turno === horario.hora ? ' is-selected' : ''}`}
+                          aria-pressed={form.turno === horario.hora}
+                          onClick={() => {
+                            setForm((actual) => ({ ...actual, turno: horario.hora }));
+                            setMesaSugerida(horario.mesa);
+                          }}
+                        >
+                          <Clock3 size={16} />
+                          <strong>{horario.hora}</strong>
+                          <span>{horario.turno}</span>
+                          <small>
+                            {horario.mesas_disponibles}{' '}
+                            {horario.mesas_disponibles === 1 ? 'mesa disponible' : 'mesas disponibles'}
+                          </small>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </fieldset>
+
                 <label className="booking-notes-field">
                   Comentarios
 
@@ -646,6 +634,10 @@ export default function Reservas() {
               <button
                 className="booking-primary-button"
                 type="submit"
+                disabled={
+                  cargandoDisponibilidad ||
+                  !horariosDisponibles.some((horario) => horario.hora === form.turno)
+                }
               >
                 Continuar con la reserva
               </button>
@@ -668,17 +660,11 @@ export default function Reservas() {
               <div className="booking-payment-column">
 
                 <div className="booking-hold-notice">
-                  <Clock3 size={15} />
+                  <ShieldCheck size={15} />
 
                   <span>
-                    Reserva retenida por{' '}
-                    <strong>
-                      {String(Math.floor(segundosRestantes / 60)).padStart(2, '0')}:
-                      {String(segundosRestantes % 60).padStart(2, '0')}
-                    </strong>
+                    La disponibilidad se validará otra vez al confirmar.
                   </span>
-
-                  <small>Completa la confirmación</small>
                 </div>
 
                 <section className="booking-card booking-methods-card">
@@ -816,7 +802,6 @@ export default function Reservas() {
                   disabled={procesando}
                   onClick={() => {
                     setPaso(1);
-                    setFechaRetencion(null);
                     setMesaSugerida(null);
                   }}
                 >

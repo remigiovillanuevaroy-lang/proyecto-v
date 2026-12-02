@@ -3,14 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\CategoriaPlato;
-use App\Models\Comanda;
+use App\Models\CierreLocal;
 use App\Models\Cliente;
+use App\Models\Comanda;
 use App\Models\ComandaItem;
 use App\Models\Insumo;
 use App\Models\Mesa;
 use App\Models\Plato;
-use App\Models\Role;
 use App\Models\Reserva;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -204,7 +205,7 @@ class OperationsApiTest extends TestCase
             'subtotal' => 35,
         ]);
 
-        $this->getJson('/api/reportes?desde=' . now()->toDateString() . '&hasta=' . now()->toDateString())
+        $this->getJson('/api/reportes?desde='.now()->toDateString().'&hasta='.now()->toDateString())
             ->assertOk()
             ->assertJsonPath('periodo.ventas', 35)
             ->assertJsonPath('periodo.ordenes', 1)
@@ -214,6 +215,14 @@ class OperationsApiTest extends TestCase
 
     public function test_reservation_with_dni_is_linked_to_a_client_record(): void
     {
+        $mesa = Mesa::create([
+            'numero' => 'RES-01',
+            'capacidad' => 4,
+            'zona' => 'Salón',
+            'estado' => 'Libre',
+            'habilitada' => true,
+        ]);
+
         $this->postJson('/api/reservas', [
             'dni' => '44556677',
             'nombre' => 'Cliente Reservado',
@@ -221,8 +230,10 @@ class OperationsApiTest extends TestCase
             'telefono' => '987654321',
             'sede' => 'Miraflores',
             'fecha' => now()->addDay()->toDateString(),
-            'turno' => 'Cena',
+            'hora_reserva' => '19:00',
+            'turno' => '19:00',
             'personas' => 2,
+            'mesa_id' => $mesa->id,
         ])->assertCreated();
 
         $this->assertDatabaseHas('clientes', [
@@ -230,5 +241,156 @@ class OperationsApiTest extends TestCase
             'nombre' => 'Cliente Reservado',
         ]);
         $this->assertDatabaseHas('reservas', ['cliente_id' => Cliente::where('dni', '44556677')->value('id')]);
+    }
+
+    public function test_public_availability_uses_overlapping_booking_duration_and_separate_locations(): void
+    {
+        $fecha = now()->addDay()->toDateString();
+        $miraflores = Mesa::create([
+            'numero' => 'AV-01',
+            'sede' => 'Miraflores',
+            'capacidad' => 4,
+            'zona' => 'Salón',
+            'estado' => 'Libre',
+            'habilitada' => true,
+        ]);
+        Mesa::create([
+            'numero' => 'AV-02',
+            'sede' => 'San Isidro',
+            'capacidad' => 4,
+            'zona' => 'Salón',
+            'estado' => 'Libre',
+            'habilitada' => true,
+        ]);
+        Reserva::create([
+            'mesa_id' => $miraflores->id,
+            'mesa_numero' => $miraflores->numero,
+            'nombre' => 'Reserva existente',
+            'sede' => 'Miraflores',
+            'fecha' => $fecha,
+            'hora_reserva' => '19:00',
+            'turno' => '19:00',
+            'personas' => 4,
+            'duracion' => 105,
+            'estado' => 'Confirmada',
+        ]);
+
+        $mirafloresResponse = $this->getJson(
+            "/api/reservas/disponibilidad?fecha={$fecha}&sede=Miraflores&personas=4"
+        )->assertOk();
+        $mirafloresHours = array_column($mirafloresResponse->json('horarios'), 'hora');
+
+        $this->assertNotContains('19:00', $mirafloresHours);
+        $this->assertNotContains('20:00', $mirafloresHours);
+        $this->assertNotContains('20:30', $mirafloresHours);
+        $this->assertContains('22:00', $mirafloresHours);
+
+        $this->getJson(
+            "/api/reservas/disponibilidad?fecha={$fecha}&sede=San%20Isidro&personas=4"
+        )->assertOk()->assertJsonPath('horarios.0.hora', '13:00');
+    }
+
+    public function test_reservation_creation_assigns_a_free_table_and_rejects_overlapping_bookings(): void
+    {
+        $fecha = now()->addDay()->toDateString();
+        $mesa = Mesa::create([
+            'numero' => 'BOOK-01',
+            'sede' => 'Miraflores',
+            'capacidad' => 4,
+            'zona' => 'Salón',
+            'estado' => 'Libre',
+            'habilitada' => true,
+        ]);
+        $payload = [
+            'nombre' => 'Primera reserva',
+            'sede' => 'Miraflores',
+            'fecha' => $fecha,
+            'hora_reserva' => '19:00',
+            'turno' => '19:00',
+            'personas' => 4,
+        ];
+
+        $this->postJson('/api/reservas', $payload)
+            ->assertCreated()
+            ->assertJsonPath('reserva.mesa_id', $mesa->id);
+
+        $this->postJson('/api/reservas', [
+            ...$payload,
+            'nombre' => 'Reserva que se cruza',
+            'hora_reserva' => '20:00',
+            'turno' => '20:00',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/reservas', [
+            ...$payload,
+            'nombre' => 'Reserva posterior',
+            'hora_reserva' => '22:00',
+            'turno' => '22:00',
+        ])->assertCreated();
+    }
+
+    public function test_public_closures_block_only_the_selected_location(): void
+    {
+        $fecha = now()->addDay()->toDateString();
+        foreach (['Miraflores', 'San Isidro'] as $index => $sede) {
+            Mesa::create([
+                'numero' => 'CLOSE-'.$index,
+                'sede' => $sede,
+                'capacidad' => 4,
+                'zona' => 'Salón',
+                'estado' => 'Libre',
+                'habilitada' => true,
+            ]);
+        }
+
+        CierreLocal::create([
+            'fecha' => $fecha,
+            'sede' => 'Miraflores',
+            'nombre' => 'Evento privado',
+            'personas' => 10,
+            'motivo' => 'Evento',
+            'desde' => '12:00',
+            'hasta' => '14:00',
+            'cierra_publico' => true,
+            'estado' => 'Cerrado',
+        ]);
+
+        $mirafloresHours = array_column(
+            $this->getJson(
+                "/api/reservas/disponibilidad?fecha={$fecha}&sede=Miraflores&personas=2"
+            )->assertOk()->json('horarios'),
+            'hora'
+        );
+        $sanIsidroHours = array_column(
+            $this->getJson(
+                "/api/reservas/disponibilidad?fecha={$fecha}&sede=San%20Isidro&personas=2"
+            )->assertOk()->json('horarios'),
+            'hora'
+        );
+
+        $this->assertNotContains('13:00', $mirafloresHours);
+        $this->assertContains('13:00', $sanIsidroHours);
+    }
+
+    public function test_closure_records_can_be_scoped_per_location(): void
+    {
+        $payload = [
+            'fecha' => now()->addDay()->toDateString(),
+            'sede' => 'Miraflores',
+            'nombre' => 'Evento privado',
+            'personas' => 10,
+            'motivo' => 'Evento',
+            'desde' => '12:00',
+            'hasta' => '14:00',
+            'cierra_publico' => true,
+            'estado' => 'Cerrado',
+        ];
+
+        $this->postJson('/api/cierres-local', $payload)->assertCreated();
+        $this->postJson('/api/cierres-local', $payload)->assertUnprocessable();
+        $this->postJson('/api/cierres-local', [
+            ...$payload,
+            'sede' => 'San Isidro',
+        ])->assertCreated();
     }
 }
